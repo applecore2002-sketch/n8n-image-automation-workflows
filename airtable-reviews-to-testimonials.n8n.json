@@ -1,0 +1,80 @@
+{
+  "name": "LocaFact Render — Airtable Reviews to Testimonial Cards",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyHour"
+            }
+          ]
+        },
+        "baseId": "YOUR_AIRTABLE_BASE",
+        "tableId": "Reviews"
+      },
+      "id": "airtable-1",
+      "name": "Airtable Trigger — New Review",
+      "type": "n8n-nodes-base.airtableTrigger",
+      "typeVersion": 1,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://locafact.com/v1/render",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer YOUR_LOCAFACT_API_KEY"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ template: \"testimonial-card\", format: \"png\", response: \"binary\", params: { badge: \"5.0 CUSTOMER REVIEW\", title: $json.fields.Quote, subtitle: $json.fields.Author + \" — \" + ($json.fields.Role || \"\"), accent: \"#6366f1\" } }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "id": "http-render-2",
+      "name": "LocaFact Render — Testimonial PNG",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Airtable Trigger — New Review": {
+      "main": [
+        [
+          {
+            "node": "LocaFact Render — Testimonial PNG",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
