@@ -1,15 +1,145 @@
 {
-  "name": "LocaFact Render — Google Sheets to Branded Promo PNGs",
+  "name": "LocaFact Render: Approved Google Sheets Rows to Branded PNGs in Google Drive",
   "nodes": [
     {
+      "parameters": {
+        "content": "## How it works\nThis workflow turns approved Google Sheets rows into branded PNGs for a campaign. It checks the required fields (`row_id`, `status`, `version`, `title`, `brand`), skips rows whose `rendered_version` already matches `version` with an existing `output_url`, renders eligible rows through LocaFact, saves the files to Google Drive, and writes `output_url`, `rendered_version`, `render_status`, and `error_note` back to the source sheet. Rows that need correction stay visible for review.\n\n## Setup\nConnect Google Sheets and Google Drive using n8n credentials. Select your spreadsheet, worksheet, and destination folder. Map the stable `row_id`, `status`, `version`, `title`, `brand`, `rendered_version`, `output_url`, `render_status`, and `error_note` columns. Use synthetic data for the first run. Only send content you are authorized to share with LocaFact. The default `free_test` mode produces up to 3 watermarked previews without an API key. Clean production output requires a paid key stored in n8n HTTP Bearer Auth credentials and setting `mode` to `paid` in Workflow Config. Check the saved files and sheet links before running again. Review unresolved timeouts (`manual_review`) before retrying to avoid duplicate charges.",
+        "height": 560,
+        "width": 720,
+        "color": 3
+      },
+      "id": "note-overview",
+      "name": "Workflow Overview Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1400,
+        -700
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 1. Read Sheet, Validate & Filter\nReads campaign rows, skips non-approved rows and unchanged versions, routes missing fields to `needs_fix`, and caps `free_test` runs at 3 previews.",
+        "height": 200,
+        "width": 620,
+        "color": 7
+      },
+      "id": "note-stage-1",
+      "name": "Stage 1 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -620,
+        -700
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Render PNG with Capped 429 Retry & Timeout Guard\nProcesses one row at a time via `POST https://locafact.com/v1/render`. Retries HTTP 429 with capped exponential backoff (max 3). Routes unresolved timeouts to `manual_review` without auto-retrying.",
+        "height": 200,
+        "width": 620,
+        "color": 5
+      },
+      "id": "note-stage-2",
+      "name": "Stage 2 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        20,
+        -700
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 3. Save to Google Drive & Write Back\nUploads each PNG as `{row_id}-{version}.png` and writes `output_url`, `rendered_version`, `render_status`, and `error_note` back to the source row matched by `row_id`.",
+        "height": 200,
+        "width": 620,
+        "color": 4
+      },
+      "id": "note-stage-3",
+      "name": "Stage 3 Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        700,
+        -700
+      ]
+    },
+    {
       "parameters": {},
-      "id": "trigger-1",
-      "name": "Manual Trigger (or Schedule)",
+      "id": "node-start-trigger",
+      "name": "Start Campaign Render",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
       "position": [
-        240,
-        300
+        -1400,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cfg-mode",
+              "name": "mode",
+              "value": "free_test",
+              "type": "string"
+            },
+            {
+              "id": "cfg-free-test-limit",
+              "name": "free_test_limit",
+              "value": 3,
+              "type": "number"
+            },
+            {
+              "id": "cfg-max-retries",
+              "name": "max_rate_limit_retries",
+              "value": 3,
+              "type": "number"
+            },
+            {
+              "id": "cfg-base-backoff",
+              "name": "base_backoff_sec",
+              "value": 2,
+              "type": "number"
+            },
+            {
+              "id": "cfg-max-backoff",
+              "name": "max_backoff_sec",
+              "value": 16,
+              "type": "number"
+            },
+            {
+              "id": "cfg-request-timeout",
+              "name": "request_timeout_ms",
+              "value": 15000,
+              "type": "number"
+            },
+            {
+              "id": "cfg-default-template",
+              "name": "default_template",
+              "value": "ecommerce-promo",
+              "type": "string"
+            },
+            {
+              "id": "cfg-default-accent",
+              "name": "default_accent",
+              "value": "#10b981",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "node-workflow-config",
+      "name": "Workflow Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1180,
+        0
       ]
     },
     {
@@ -17,79 +147,726 @@
         "operation": "read",
         "documentId": {
           "__rl": true,
-          "value": "YOUR_GOOGLE_SHEET_ID",
-          "mode": "id"
+          "value": "",
+          "mode": "list"
         },
         "sheetName": {
           "__rl": true,
-          "value": "Sheet1",
-          "mode": "name"
-        }
+          "value": "",
+          "mode": "list"
+        },
+        "options": {}
       },
-      "id": "sheets-1",
-      "name": "Google Sheets — Read Rows",
+      "id": "node-read-sheet",
+      "name": "Read Campaign Sheet",
       "type": "n8n-nodes-base.googleSheets",
-      "typeVersion": 4,
+      "typeVersion": 4.5,
       "position": [
-        460,
-        300
+        -960,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const config = $('Workflow Config').first().json || {};\n\nconst mode = String(config.mode || 'free_test').trim().toLowerCase();\nconst freeTestLimit = Number(config.free_test_limit ?? 3);\nconst maxRetries = Number(config.max_rate_limit_retries ?? 3);\nconst baseBackoff = Number(config.base_backoff_sec ?? 2);\nconst maxBackoff = Number(config.max_backoff_sec ?? 16);\nconst defaultTemplate = String(config.default_template || 'ecommerce-promo').trim();\nconst defaultAccent = String(config.default_accent || '#10b981').trim();\n\nconst clean = (value) => (value === null || value === undefined ? '' : String(value).trim());\n\nconst items = $input.all();\nconst output = [];\nlet renderCount = 0;\n\nfor (let idx = 0; idx < items.length; idx++) {\n  const row = (items[idx] && items[idx].json) || {};\n\n  const rowId = clean(row.row_id);\n  const status = clean(row.status);\n  const title = clean(row.title);\n  const brand = clean(row.brand);\n  const version = clean(row.version);\n  const renderedVersion = clean(row.rendered_version);\n  const outputUrl = clean(row.output_url);\n  const renderStatus = clean(row.render_status);\n\n  // Skip rows that are not approved.\n  if (status.toLowerCase() !== 'approved') {\n    continue;\n  }\n\n  // Idempotent rerun: skip when this exact version already rendered with a saved output_url.\n  if (\n    renderedVersion !== '' &&\n    renderedVersion === version &&\n    outputUrl !== '' &&\n    renderStatus.toLowerCase() === 'done'\n  ) {\n    continue;\n  }\n\n  const missing = [];\n  if (!rowId) missing.push('row_id');\n  if (!title) missing.push('title');\n  if (!brand) missing.push('brand');\n  if (!version) missing.push('version');\n\n  const base = {\n    row_id: rowId,\n    status,\n    title,\n    brand,\n    version,\n    subtitle: clean(row.subtitle),\n    badge: clean(row.badge),\n    accent: clean(row.accent),\n    template: clean(row.template),\n  };\n\n  if (missing.length > 0) {\n    output.push({\n      json: {\n        ...base,\n        _route: 'needs_fix',\n        render_status: 'needs_fix',\n        error_note: 'Missing required field(s): ' + missing.join(', '),\n      },\n      pairedItem: { item: idx },\n    });\n    continue;\n  }\n\n  if (mode !== 'paid' && renderCount >= freeTestLimit) {\n    output.push({\n      json: {\n        ...base,\n        _route: 'needs_fix',\n        render_status: 'needs_fix',\n        error_note:\n          'Free test limit reached (max ' +\n          freeTestLimit +\n          ' watermarked previews). Attach LocaFact API credentials and set mode to paid to process remaining rows.',\n      },\n      pairedItem: { item: idx },\n    });\n    continue;\n  }\n\n  renderCount += 1;\n\n  output.push({\n    json: {\n      ...base,\n      _route: 'render',\n      _mode: mode,\n      _attempt: 0,\n      _max_retries: maxRetries,\n      _base_backoff_sec: baseBackoff,\n      _max_backoff_sec: maxBackoff,\n      _template: base.template || defaultTemplate,\n      _accent: base.accent || defaultAccent,\n    },\n    pairedItem: { item: idx },\n  });\n}\n\nreturn output;"
+      },
+      "id": "node-validate-rows",
+      "name": "Validate and Filter Eligible Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -740,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-route-render",
+              "leftValue": "={{ $json._route }}",
+              "rightValue": "render",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "node-route-valid",
+      "name": "Route Valid vs Needs Fix",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -520,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "",
+          "mode": "list"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "row_id": "={{ $json.row_id }}",
+            "render_status": "={{ $json.render_status }}",
+            "error_note": "={{ $json.error_note }}"
+          },
+          "matchingColumns": [
+            "row_id"
+          ],
+          "schema": [
+            {
+              "id": "row_id",
+              "displayName": "row_id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "render_status",
+              "displayName": "render_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "error_note",
+              "displayName": "error_note",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-write-validation-fix",
+      "name": "Write Validation Fix to Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        -280,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "node-split-batches",
+      "name": "Process One Row at a Time",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -280,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-auth-paid",
+              "leftValue": "={{ $json._mode }}",
+              "rightValue": "paid",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "node-check-auth-mode",
+      "name": "Check Auth Mode",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
       ]
     },
     {
       "parameters": {
         "method": "POST",
         "url": "https://locafact.com/v1/render",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "Authorization",
-              "value": "Bearer YOUR_LOCAFACT_API_KEY"
-            },
-            {
-              "name": "Content-Type",
-              "value": "application/json"
-            }
-          ]
-        },
+        "authentication": "none",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ template: \"ecommerce-promo\", format: \"png\", response: \"binary\", params: { badge: $json.badge || \"NEW\", title: $json.title, subtitle: $json.subtitle, price: $json.price || \"\", accent: $json.accent || \"#10b981\" } }) }}",
+        "jsonBody": "={{ JSON.stringify({ template: $json._template, format: 'png', response: 'binary', params: { title: $json.title, subtitle: $json.subtitle || '', brand: $json.brand, badge: $json.badge || '', accent: $json._accent } }) }}",
         "options": {
+          "timeout": 15000,
           "response": {
             "response": {
-              "responseFormat": "file"
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "file",
+              "outputPropertyName": "data"
             }
           }
         }
       },
-      "id": "http-render-1",
-      "name": "LocaFact Render — Generate PNG",
+      "id": "node-render-free-preview",
+      "name": "Render Watermarked Preview via LocaFact",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        700,
-        300
+        240,
+        140
+      ],
+      "retryOnFail": false,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://locafact.com/v1/render",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ template: $json._template, format: 'png', response: 'binary', params: { title: $json.title, subtitle: $json.subtitle || '', brand: $json.brand, badge: $json.badge || '', accent: $json._accent } }) }}",
+        "options": {
+          "timeout": 15000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "file",
+              "outputPropertyName": "data"
+            }
+          }
+        }
+      },
+      "id": "node-render-paid-png",
+      "name": "Render Production PNG via LocaFact",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        -80
+      ],
+      "retryOnFail": false,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const row = ($('Check Auth Mode').first() && $('Check Auth Mode').first().json) ||\n  ($('Process One Row at a Time').first() && $('Process One Row at a Time').first().json) || {};\nconst response = $input.first() || { json: {}, binary: {} };\nconst json = response.json || {};\nconst binary = response.binary || {};\n\nconst headers = {};\nfor (const [key, value] of Object.entries(json.headers || {})) {\n  headers[String(key).toLowerCase()] = value;\n}\n\nconst statusCode = Number(json.statusCode || json.status || (json.error && json.error.statusCode) || 0) || 0;\n\nconst errText = [\n  typeof json.error === 'string' ? json.error : (json.error ? JSON.stringify(json.error) : ''),\n  typeof json.message === 'string' ? json.message : '',\n  typeof json.body === 'string' ? json.body : (json.body && typeof json.body === 'object' ? JSON.stringify(json.body) : ''),\n].join(' ');\n\nconst maxRetries = Number(row._max_retries ?? 3);\nconst baseBackoff = Number(row._base_backoff_sec ?? 2);\nconst maxBackoff = Number(row._max_backoff_sec ?? 16);\nconst prevAttempt = Number(row._attempt ?? 0);\n\nconst retryAfterRaw = parseFloat(headers['retry-after']);\nconst retryAfter = Number.isFinite(retryAfterRaw) && retryAfterRaw > 0 ? retryAfterRaw : 0;\n\nconst contentType = String(headers['content-type'] || (binary.data && binary.data.mimeType) || '').toLowerCase();\nconst hasValidPng = Boolean(binary && binary.data && (!contentType || contentType.includes('image/png')));\n\nlet outcome = 'failed';\nlet renderStatus = 'failed';\nlet errorNote = 'Render failed (HTTP ' + statusCode + ')';\nlet waitSec = 0;\n\nif (statusCode === 200 && hasValidPng) {\n  outcome = 'success';\n  renderStatus = 'done';\n  errorNote = '';\n} else if (statusCode === 429 && prevAttempt < maxRetries) {\n  outcome = 'retry_429';\n  waitSec = Math.min(maxBackoff, retryAfter || (baseBackoff * Math.pow(2, prevAttempt)));\n  errorNote = '';\n} else if (statusCode === 429) {\n  outcome = 'rate_limited';\n  renderStatus = 'rate_limited';\n  errorNote = 'Rate limit (429) exceeded max retries (' + maxRetries + '). Check quota and retry later.';\n} else if (\n  statusCode === 504 ||\n  statusCode === 524 ||\n  !statusCode ||\n  /timeout|timed out|etimedout|esockettimedout|econnaborted|econnreset/i.test(errText)\n) {\n  outcome = 'manual_review';\n  renderStatus = 'manual_review';\n  errorNote = 'Unresolved timeout — verify LocaFact usage and Google Drive before retrying to avoid duplicate charges.';\n} else if (statusCode === 200 && !hasValidPng) {\n  outcome = 'failed';\n  renderStatus = 'failed';\n  errorNote = 'Unexpected non-PNG response from render endpoint.';\n}\n\nconst nextAttempt = outcome === 'retry_429' ? prevAttempt + 1 : prevAttempt;\n\nconst outItem = {\n  json: {\n    ...row,\n    _outcome: outcome,\n    _attempt: nextAttempt,\n    _wait_sec: waitSec,\n    render_status: renderStatus,\n    error_note: errorNote,\n  },\n  pairedItem: { item: 0 },\n};\n\nif (outcome === 'success' && binary && Object.keys(binary).length > 0) {\n  outItem.binary = binary;\n}\n\nreturn [outItem];"
+      },
+      "id": "node-classify-result",
+      "name": "Classify Render Result and Backoff",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        20
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-outcome-success",
+              "leftValue": "={{ $json._outcome }}",
+              "rightValue": "success",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "node-check-render-success",
+      "name": "Check Render Success",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        720,
+        20
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "operation": "upload",
+        "inputDataFieldName": "data",
+        "name": "={{ $json.row_id }}-{{ $json.version }}.png",
+        "driveId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list"
+        },
+        "options": {}
+      },
+      "id": "node-upload-drive",
+      "name": "Upload PNG to Google Drive",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        960,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "",
+          "mode": "list"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "row_id": "={{ $('Classify Render Result and Backoff').first().json.row_id }}",
+            "output_url": "={{ $json.webViewLink || $json.webContentLink || ($json.id ? 'https://drive.google.com/file/d/' + $json.id + '/view' : '') }}",
+            "rendered_version": "={{ $('Classify Render Result and Backoff').first().json.version }}",
+            "render_status": "done",
+            "error_note": ""
+          },
+          "matchingColumns": [
+            "row_id"
+          ],
+          "schema": [
+            {
+              "id": "row_id",
+              "displayName": "row_id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "output_url",
+              "displayName": "output_url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "rendered_version",
+              "displayName": "rendered_version",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "render_status",
+              "displayName": "render_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "error_note",
+              "displayName": "error_note",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-write-success-link",
+      "name": "Write Success Link to Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1180,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-outcome-retry",
+              "leftValue": "={{ $json._outcome }}",
+              "rightValue": "retry_429",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "node-check-rate-limit-retry",
+      "name": "Check Rate Limit Retry",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        960,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": "={{ $json._wait_sec }}",
+        "unit": "seconds"
+      },
+      "id": "node-backoff-wait",
+      "name": "Backoff Before Retry",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1180,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "",
+          "mode": "list"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "row_id": "={{ $json.row_id }}",
+            "render_status": "={{ $json.render_status }}",
+            "error_note": "={{ $json.error_note }}"
+          },
+          "matchingColumns": [
+            "row_id"
+          ],
+          "schema": [
+            {
+              "id": "row_id",
+              "displayName": "row_id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "render_status",
+              "displayName": "render_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "error_note",
+              "displayName": "error_note",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-write-error-review",
+      "name": "Write Error or Review to Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1180,
+        340
       ]
     }
   ],
   "connections": {
-    "Manual Trigger (or Schedule)": {
+    "Start Campaign Render": {
       "main": [
         [
           {
-            "node": "Google Sheets — Read Rows",
+            "node": "Workflow Config",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Google Sheets — Read Rows": {
+    "Workflow Config": {
       "main": [
         [
           {
-            "node": "LocaFact Render — Generate PNG",
+            "node": "Read Campaign Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Campaign Sheet": {
+      "main": [
+        [
+          {
+            "node": "Validate and Filter Eligible Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate and Filter Eligible Rows": {
+      "main": [
+        [
+          {
+            "node": "Route Valid vs Needs Fix",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Valid vs Needs Fix": {
+      "main": [
+        [
+          {
+            "node": "Process One Row at a Time",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Write Validation Fix to Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process One Row at a Time": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Check Auth Mode",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Auth Mode": {
+      "main": [
+        [
+          {
+            "node": "Render Production PNG via LocaFact",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Render Watermarked Preview via LocaFact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render Watermarked Preview via LocaFact": {
+      "main": [
+        [
+          {
+            "node": "Classify Render Result and Backoff",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render Production PNG via LocaFact": {
+      "main": [
+        [
+          {
+            "node": "Classify Render Result and Backoff",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classify Render Result and Backoff": {
+      "main": [
+        [
+          {
+            "node": "Check Render Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Render Success": {
+      "main": [
+        [
+          {
+            "node": "Upload PNG to Google Drive",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Check Rate Limit Retry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload PNG to Google Drive": {
+      "main": [
+        [
+          {
+            "node": "Write Success Link to Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Success Link to Sheet": {
+      "main": [
+        [
+          {
+            "node": "Process One Row at a Time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Rate Limit Retry": {
+      "main": [
+        [
+          {
+            "node": "Backoff Before Retry",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Write Error or Review to Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Backoff Before Retry": {
+      "main": [
+        [
+          {
+            "node": "Check Auth Mode",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Error or Review to Sheet": {
+      "main": [
+        [
+          {
+            "node": "Process One Row at a Time",
             "type": "main",
             "index": 0
           }

@@ -1,0 +1,6 @@
+row_id,status,title,brand,version,subtitle,badge,accent,template,rendered_version,output_url,render_status,error_note
+cmp-001,approved,Autumn Product Release,Acme Studio,v1,Deterministic PNGs from spreadsheet rows,CAMPAIGN,#10b981,ecommerce-promo,,,,
+cmp-002,approved,Q4 Partner Toolkit,Northwind Labs,v1,Automated campaign graphics via n8n,PARTNER,#6366f1,ecommerce-promo,,,,
+cmp-003,approved,Annual Workshop Pass,Harbor Academy,v1,Zero manual resizing for social teams,WORKSHOP,#0ea5e9,ecommerce-promo,,,,
+cmp-004,approved,,Acme Studio,v1,Missing title row to verify validation hint,REVIEW,#f59e0b,ecommerce-promo,,,,
+cmp-005,draft,Internal Draft Only,Acme Studio,v1,Unapproved row should be skipped untouched,DRAFT,#64748b,ecommerce-promo,,,,
