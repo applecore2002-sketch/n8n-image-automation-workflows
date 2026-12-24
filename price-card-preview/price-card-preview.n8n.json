@@ -1,0 +1,65 @@
+{
+  "name": "Check a product card with explicit prices and a sample coupon",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "start-once",
+      "name": "Preview one example",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://locafact.com/v1/render",
+        "authentication": "none",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"template\": \"ecommerce-promo\",\n  \"format\": \"png\",\n  \"response\": \"binary\",\n  \"params\": {\n    \"theme\": \"dark\",\n    \"brand\": \"DEMO STORE\",\n    \"title\": \"Canvas daypack\",\n    \"subtitle\": \"Synthetic example only. Not a live offer.\",\n    \"discount\": \"25% OFF\",\n    \"oldPrice\": \"$80\",\n    \"newPrice\": \"$60\",\n    \"code\": \"SAMPLE25\",\n    \"accent\": \"#147564\"\n  }\n}",
+        "options": {
+          "timeout": 20000,
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "data"
+            }
+          }
+        }
+      },
+      "id": "single-free-card",
+      "name": "Render one watermarked PNG",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        260,
+        0
+      ],
+      "retryOnFail": false,
+      "notesInFlow": true,
+      "notes": "Example only. Double-check title, prices, discount and code in the JSON body. No API key required. Sends these fields to LocaFact."
+    }
+  ],
+  "connections": {
+    "Preview one example": {
+      "main": [
+        [
+          {
+            "node": "Render one watermarked PNG",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "tags": []
+}
