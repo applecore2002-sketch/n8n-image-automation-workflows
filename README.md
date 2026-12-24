@@ -6,6 +6,16 @@ Deterministic, branded marketing PNGs for n8n — rendered synchronously at the 
 
 ![Ecommerce promo card rendered from a Google Sheets row](https://locafact.com/v1/img?template=ecommerce-promo&title=Autumn%20Product%20Release&subtitle=Deterministic%20PNGs%20from%20spreadsheet%20rows&badge=CAMPAIGN&accent=%2310b981)
 
+## Pick a small test before connecting live data
+
+| What could go wrong? | Start here |
+| --- | --- |
+| Draft rows slip into a batch | [Check five synthetic rows in n8n without a render request](./GOOGLE-SHEETS-DRY-RUN.md) |
+| An old coupon appears on a new offer | [Inspect one sample price card and its four offer fields](./price-card-preview/README.md) |
+| A job card shows a sample author or the wrong city | [Check three job headlines and replace the editorial defaults](./JOB-BOARD-PREFLIGHT.md) |
+
+Keep publishing disconnected. The image previews send sample text to LocaFact. Use only fictional rows for these checks.
+
 ---
 
 ## Flagship Workflow: Approved Google Sheets Rows to Branded PNGs in Google Drive
