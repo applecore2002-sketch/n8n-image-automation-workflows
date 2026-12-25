@@ -1,8 +1,19 @@
 # n8n Image Automation Workflows
 
-> **Use synthetic data only. Check every image before sharing.** The sample Sheets workflow leaves the template's example prices, discount and SPRING40 coupon in the image. The RSS example may show a sample byline and date. The Airtable example assumes five stars and may show a placeholder quote. Keep automatic publishing disconnected.
+Deterministic, branded marketing PNGs for n8n — rendered synchronously at Cloudflare Edge by `https://locafact.com/v1/render`, using only official built-in n8n nodes (no headless Chrome, no AI text typos, no unverified community packages required).
 
-Deterministic, branded marketing PNGs for n8n — rendered synchronously at the edge by `https://locafact.com/v1/render`, using only official built-in n8n nodes (no unverified community packages required).
+- **Try in browser right now (3 custom headlines, no signup, no API key):** https://locafact.com/workflows#try3
+- **Pricing:** Free tier (`50 watermarked previews/month, no signup, no API key`) · **$39 one-time for 3,000 watermark-free renders total — credits never expire (no monthly refill)** → https://locafact.com/pricing
+
+## 60-Second Zero-Credential Proof (No API Key, No Google Account)
+
+Verify a real PNG render inside n8n before connecting any spreadsheet or credentials:
+
+1. Download [`price-card-preview/price-card-preview.n8n.json`](./price-card-preview/price-card-preview.n8n.json) ([direct raw JSON](https://raw.githubusercontent.com/applecore2002-sketch/n8n-image-automation-workflows/main/price-card-preview/price-card-preview.n8n.json)) — 2 built-in nodes (`Manual Trigger` → `HTTP Request` to `POST https://locafact.com/v1/render`, no credentials required).
+2. In n8n, open a new workflow → menu (`...`) → **Import JSON** (*Import from File* on older n8n versions). Keep the workflow inactive.
+3. Click **Execute Workflow** and view or download the returned **binary PNG** (`data`, 1200×628, subtle corner watermark) directly in the `Render one watermarked PNG` node output.
+
+> **Use synthetic data only. Check every image before sharing.** The sample Sheets workflow leaves the template's example prices, discount and SPRING40 coupon in the image. The RSS example may show a sample byline and date. The Airtable example assumes five stars and may show a placeholder quote. Keep automatic publishing disconnected.
 
 ![Ecommerce promo card rendered from a Google Sheets row](https://locafact.com/v1/img?template=ecommerce-promo&title=Autumn%20Product%20Release&subtitle=Deterministic%20PNGs%20from%20spreadsheet%20rows&badge=CAMPAIGN&accent=%2310b981)
 
@@ -60,7 +71,7 @@ Keep publishing disconnected. The image previews send sample text to LocaFact. U
 
 | Option | Price | Renders | Notes |
 | --- | --- | --- | --- |
-| Free tier | $0 | Up to 50/month | Subtle corner watermark; test directly in n8n |
+| Free tier | $0 | 50 watermarked previews/month | No signup, no API key; subtle corner watermark; test directly in n8n |
 | 3,000-Render Credit Pack | $39 once | 3,000 watermark-free renders total | Credits never expire · No monthly refill |
 | Starter Monthly | $29/mo | 3,000 renders/mo | Includes Batch API & custom SVG |
 | Pro Monthly | $79/mo | 15,000 renders/mo | For recurring pipelines |
